@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>校园割草 Demo · 深夜的综合教学楼</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a1a; font-family: 'Microsoft YaHei', sans-serif; }
+#app { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; touch-action: none; image-rendering: pixelated; }
+#ui-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; display: flex; flex-direction: column;
+}
+.screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; justify-content: center; }
+.screen.active { display: flex; }
+/* ===== MAIN MENU ===== */
+#screen-menu { background: linear-gradient(180deg, #0a0d2e 0%, #1a0a3e 100%); }
+.menu-title { font-size: 28px; font-weight: 900; color: #ffe066; text-shadow: 0 0 20px #ffe066, 0 2px 0 #8a6000; margin-bottom: 6px; letter-spacing: 2px; }
+.menu-sub { font-size: 13px; color: #aaa; margin-bottom: 30px; }
+.menu-btn { background: linear-gradient(135deg, #ffe066, #ff9900); color: #1a0a3e; border: none; border-radius: 24px; padding: 14px 40px; font-size: 18px; font-weight: 900; cursor: pointer; pointer-events: all; margin: 8px; letter-spacing: 1px; box-shadow: 0 4px 20px rgba(255,200,0,0.4); transition: transform 0.1s; }
+.menu-btn:active { transform: scale(0.96); }
+.menu-btn.secondary { background: linear-gradient(135deg, #3a2a7e, #6040c0); color: #fff; box-shadow: 0 4px 20px rgba(100,80,200,0.4); }
+.nav-tabs { display: flex; gap: 0; margin-top: 20px; pointer-events: all; }
+.nav-tab { flex: 1; padding: 10px 0; background: rgba(255,255,255,0.1); color: #ccc; border: none; cursor: pointer; font-size: 14px; font-weight: bold; transition: background 0.2s; }
+.nav-tab.active { background: rgba(255,200,0,0.3); color: #ffe066; }
+.panel { display: none; width: 100%; max-width: 360px; }
+.panel.active { display: block; }
+/* ===== CHARACTER PANEL ===== */
+.char-grid { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 10px; }
+.char-card { width: 60px; text-align: center; cursor: pointer; pointer-events: all; }
+.char-icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; border: 3px solid transparent; transition: border 0.2s; margin: 0 auto 4px; }
+.char-card.selected .char-icon { border-color: #ffe066; box-shadow: 0 0 10px #ffe066; }
+.char-card.locked .char-icon { filter: grayscale(1) brightness(0.4); }
+.char-name { font-size: 10px; color: #ddd; }
+.char-detail { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 12px; margin: 8px 16px; }
+.char-detail h3 { color: #ffe066; font-size: 15px; margin-bottom: 4px; }
+.char-detail p { color: #bbb; font-size: 11px; margin-bottom: 8px; line-height: 1.5; }
+.attr-bar { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.attr-label { color: #999; font-size: 10px; width: 50px; flex-shrink: 0; }
+.attr-track { flex: 1; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; }
+.attr-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4af, #ffe066); }
+.passive-box { background: rgba(80,80,255,0.15); border: 1px solid rgba(80,80,255,0.3); border-radius: 8px; padding: 8px; margin-top: 8px; }
+.passive-name { color: #88aaff; font-size: 11px; font-weight: bold; }
+.passive-desc { color: #aaa; font-size: 10px; margin-top: 3px; }
+/* ===== SKILL PANEL ===== */
+.skill-scroll { overflow-y: auto; max-height: 300px; padding: 0 12px; }
+.skill-section { margin-bottom: 12px; }
+.skill-section h4 { color: #ffe066; font-size: 12px; margin-bottom: 6px; padding-left: 4px; border-left: 3px solid #ffe066; }
+.skill-nodes { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-node { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: all; font-size: 18px; border: 2px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); position: relative; transition: all 0.2s; }
+.skill-node.unlocked { border-color: #ffe066; background: rgba(255,200,0,0.15); }
+.skill-node.unlocked::after { content: '✓'; position: absolute; bottom: -2px; right: -2px; font-size: 9px; color: #ffe066; }
+.skill-node:active { transform: scale(0.9); }
+.scholarship-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: rgba(255,200,0,0.1); }
+.scholarship-val { color: #ffe066; font-size: 15px; font-weight: bold; }
+/* ===== HUD ===== */
+#hud { position: absolute; top: 0; left: 0; right: 0; padding: 8px 12px; pointer-events: none; }
+.hud-top { display: flex; align-items: flex-start; gap: 8px; }
+.hp-wrap { flex: 1; }
+.hp-label { color: #aaa; font-size: 10px; margin-bottom: 2px; }
+.hp-track { height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; }
+.hp-fill { height: 100%; background: linear-gradient(90deg, #f44, #ff8); border-radius: 5px; transition: width 0.2s; }
+.xp-track { height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.xp-fill { height: 100%; background: linear-gradient(90deg, #4af, #0ff); border-radius: 3px; transition: width 0.2s; }
+.hud-level { color: #ffe066; font-size: 12px; font-weight: bold; margin-top: 2px; }
+.hud-time { background: rgba(0,0,0,0.6); border-radius: 8px; padding: 4px 10px; color: #fff; font-size: 18px; font-weight: bold; text-align: center; letter-spacing: 2px; min-width: 72px; }
+.hud-kills { color: #aaa; font-size: 10px; text-align: right; }
+.hud-kills span { color: #fff; font-weight: bold; }
+/* Boss HP */
+#boss-hp-wrap { display: none; position: absolute; bottom: 80px; left: 12px; right: 12px; pointer-events: none; }
+#boss-hp-label { color: #ff6; font-size: 11px; text-align: center; margin-bottom: 3px; }
+#boss-hp-track { height: 12px; background: rgba(0,0,0,0.5); border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,100,0,0.4); }
+#boss-hp-fill { height: 100%; background: linear-gradient(90deg, #f40, #f00); border-radius: 6px; transition: width 0.1s; }
+/* Buff icons */
+#buff-row { position: absolute; bottom: 55px; left: 12px; display: flex; gap: 6px; pointer-events: none; }
+.buff-icon { width: 36px; height: 36px; background: rgba(0,0,0,0.5); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; position: relative; border: 1px solid rgba(255,255,255,0.2); }
+.buff-timer { position: absolute; bottom: 1px; right: 1px; font-size: 8px; color: #fff; }
+/* Toast */
+#toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); color: #ffe066; padding: 8px 20px; border-radius: 20px; font-size: 14px; font-weight: bold; pointer-events: none; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+/* Level-up panel */
+#levelup-panel { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: all; }
+#levelup-panel h2 { color: #ffe066; font-size: 20px; margin-bottom: 6px; }
+#levelup-panel p { color: #aaa; font-size: 12px; margin-bottom: 16px; }
+.choice-cards { display: flex; gap: 10px; }
+.choice-card { background: linear-gradient(135deg, rgba(40,20,80,0.95), rgba(20,10,50,0.95)); border: 2px solid rgba(100,80,200,0.6); border-radius: 12px; padding: 14px 10px; width: 100px; text-align: center; cursor: pointer; transition: border 0.2s, transform 0.1s; }
+.choice-card:hover, .choice-card:active { border-color: #ffe066; transform: scale(1.04); }
+.choice-card .icon { font-size: 28px; margin-bottom: 6px; }
+.choice-card .name { color: #ffe066; font-size: 12px; font-weight: bold; margin-bottom: 4px; }
+.choice-card .desc { color: #aaa; font-size: 10px; line-height: 1.4; }
+/* Settle screen */
+#screen-settle { background: rgba(0,0,0,0.92); }
+.settle-title { font-size: 26px; font-weight: 900; margin-bottom: 4px; }
+.settle-rating { font-size: 14px; margin-bottom: 20px; opacity: 0.8; }
+.settle-stats { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px 24px; margin-bottom: 16px; min-width: 260px; }
+.stat-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.stat-row:last-child { border-bottom: none; }
+.stat-label { color: #aaa; font-size: 13px; }
+.stat-val { color: #fff; font-size: 13px; font-weight: bold; }
+.reward-row { display: flex; justify-content: space-between; padding: 8px 0; }
+.reward-label { color: #bbb; font-size: 13px; }
+.reward-val { color: #ffe066; font-size: 15px; font-weight: bold; }
+.settle-btns { display: flex; gap: 12px; margin-top: 8px; }
+/* Mobile joystick */
+#joystick-zone { position: absolute; bottom: 0; left: 0; right: 0; height: 120px; pointer-events: all; }
+#joystick-base { position: absolute; display: none; width: 80px; height: 80px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.3); }
+#joystick-knob { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.5); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gc"></canvas>
+
+  <!-- HUD (always on top of canvas) -->
+  <div id="hud" style="display:none">
+    <div class="hud-top">
+      <div class="hp-wrap">
+        <div class="hp-label">精神状态</div>
+        <div class="hp-track"><div class="hp-fill" id="hp-fill" style="width:100%"></div></div>
+        <div class="xp-track"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+        <div class="hud-level" id="hud-level">Lv.1</div>
+      </div>
+      <div class="hud-time" id="hud-time">05:00</div>
+      <div>
+        <div class="hud-kills">击杀 <span id="hud-kills">0</span></div>
+        <div class="hud-kills" style="margin-top:2px">学分 <span id="hud-coins" style="color:#ffe066">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="boss-hp-wrap">
+    <div id="boss-hp-label">【高数教研组长·灭绝师太】</div>
+    <div id="boss-hp-track"><div id="boss-hp-fill" style="width:100%"></div></div>
+  </div>
+
+  <div id="buff-row"></div>
+  <div id="toast"></div>
+
+  <!-- Level-up panel -->
+  <div id="levelup-panel">
+    <h2>📖 期末小抄升级！</h2>
+    <p>选择一张期末小抄强化你的战斗</p>
+    <div class="choice-cards" id="choice-cards"></div>
+  </div>
+
+  <!-- Mobile joystick -->
+  <div id="joystick-zone">
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+  </div>
+
+  <!-- Main Menu -->
+  <div class="screen active" id="screen-menu">
+    <div class="menu-title">校园割草</div>
+    <div class="menu-sub">深夜的综合教学楼</div>
+    <button class="menu-btn" onclick="Game.startGame()">开始游戏</button>
+    <div class="nav-tabs" style="width:320px;border-radius:12px;overflow:hidden;margin-top:12px">
+      <button class="nav-tab active" onclick="UI.switchTab('char')">角色</button>
+      <button class="nav-tab" onclick="UI.switchTab('skill')">技能树</button>
+    </div>
+    <!-- Character panel -->
+    <div class="panel active" id="panel-char" style="max-width:340px">
+      <div class="char-grid" id="char-grid"></div>
+      <div class="char-detail" id="char-detail"></div>
+    </div>
+    <!-- Skill panel -->
+    <div class="panel" id="panel-skill" style="max-width:340px">
+      <div class="scholarship-bar">
+        <span style="color:#aaa;font-size:12px">奖学金</span>
+        <span class="scholarship-val" id="scholarship-val">0</span>
+      </div>
+      <div class="skill-scroll" id="skill-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Settlement screen -->
+  <div class="screen" id="screen-settle">
+    <div class="settle-title" id="settle-title"></div>
+    <div class="settle-rating" id="settle-rating"></div>
+    <div class="settle-stats" id="settle-stats"></div>
+    <div class="settle-stats" id="settle-rewards" style="margin-top:-8px"></div>
+    <div class="settle-btns">
+      <button class="menu-btn secondary" onclick="Game.returnMenu()">返回首页</button>
+      <button class="menu-btn" onclick="Game.startGame()">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ─── SAVE DATA ───────────────────────────────────────────────────────────────
+const Save = {
+  data: null,
+  KEY: 'campus_mow_save',
+  load() {
+    try { this.data = JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch { this.data = {}; }
+    if (!this.data.scholarship) this.data.scholarship = 200;
+    if (!this.data.unlockedSkills) this.data.unlockedSkills = [];
+    if (!this.data.selectedChar) this.data.selectedChar = 'exam_freshman';
+    if (!this.data.unlockedChars) this.data.unlockedChars = ['exam_freshman'];
+    if (!this.data.playerLevel) this.data.playerLevel = 1;
+    if (!this.data.firstClear) this.data.firstClear = {};
+    if (!this.data.dailyScholarship) this.data.dailyScholarship = { date: '', earned: 0 };
+    this._checkDailyReset();
+  },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch {} },
+  _checkDailyReset() {
+    const today = new Date().toDateString();
+    if (this.data.dailyScholarship.date !== today) {
+      this.data.dailyScholarship = { date: today, earned: 0 };
+      this.save();
+    }
+  },
+  addScholarship(n) {
+    const cap = 500, rem = Math.max(0, cap - this.data.dailyScholarship.earned);
+    const actual = Math.min(n, rem);
+    this.data.scholarship += actual;
+    this.data.dailyScholarship.earned += actual;
+    this.save();
+    return actual;
+  },
+  unlockSkill(id, cost) {
+    if (this.data.scholarship < cost) return false;
+    if (this.data.unlockedSkills.includes(id)) return false;
+    this.data.scholarship -= cost;
+    this.data.unlockedSkills.push(id);
+    this.save();
+    return true;
+  },
+  isSkillUnlocked(id) { return this.data.unlockedSkills.includes(id); },
+  hasSkill(id) { return this.data.unlockedSkills.includes(id); },
+  selectChar(id) { this.data.selectedChar = id; this.save(); },
+  unlockChar(id, cost) {
+    if (this.data.scholarship < cost) return false;
+    if (this.data.unlockedChars.includes(id)) return false;
+    this.data.scholarship -= cost;
+    this.data.unlockedChars.push(id);
+    this.save(); return true;
+  }
+};
+
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const CHARS = {
+  exam_freshman:   { name:'期末新生', icon:'🎒', color:'#6ad', hp:100, spd:100, atkSpd:100, pickR:100, passive:'新生保护', passiveDesc:'每局首次受致命伤保留1点精神并获得2秒无敌', unlockCost:0, unlockLevel:1, quote:'第一次期末，也要活着交卷' },
+  library_guardian:{ name:'图书馆钉子户', icon:'📚', color:'#4a8', hp:115, spd:94, atkSpd:98, pickR:105, passive:'安静自习区', passiveDesc:'每45秒获得3秒护盾，受伤-30%', unlockCost:300, unlockLevel:2, quote:'闭馆铃响了，也不挪窝' },
+  club_runner:     { name:'社团跑腿王', icon:'📣', color:'#f84', hp:95, spd:110, atkSpd:96, pickR:120, passive:'招新传单回收', passiveDesc:'拾取大学分后8秒移速额外+6%', unlockCost:450, unlockLevel:3, quote:'传单可以不发，学分必须捡' },
+  kfc_warrior:     { name:'疯狂星期四勇士', icon:'🍗', color:'#f44', hp:90, spd:100, atkSpd:112, pickR:95, passive:'香辣暴击', passiveDesc:'每第20次自动攻击触发小范围额外伤害(60%)', unlockCost:600, unlockLevel:4, quote:'今天不发疯，留到Boss战' },
+  thesis_senior:   { name:'毕设延期学长', icon:'📝', color:'#a4f', hp:85, spd:104, atkSpd:106, pickR:100, passive:'最后一晚赶论文', passiveDesc:'精神状态<35%时，攻速+15%移速+8%', unlockCost:800, unlockLevel:5, quote:'只要没答辩，就还有修改空间' }
+};
+
+const SKILL_SECTIONS = [
+  { name:'基础适应', nodes:[
+    {id:'survival_01',icon:'🌙',name:'熬夜抗性',cost:250,desc:'最大精神状态+3%'},
+    {id:'survival_02',icon:'🍱',name:'食堂加餐',cost:250,desc:'恢复效果+5%'},
+    {id:'pickup_01',icon:'💳',name:'校园卡挂绳',cost:250,desc:'拾取半径+6%'},
+    {id:'move_01',icon:'👟',name:'赶课小跑',cost:250,desc:'移动速度+2%'},
+    {id:'damage_01',icon:'✏️',name:'刷题手速',cost:250,desc:'自动攻击频率+2%'},
+  ]},
+  { name:'刷题成型', nodes:[
+    {id:'damage_02',icon:'📓',name:'错题本复盘',cost:350,desc:'技能伤害+3%'},
+    {id:'survival_03',icon:'🤸',name:'考前热身',cost:350,desc:'开场20秒受伤-5%'},
+    {id:'pickup_02',icon:'🪑',name:'图书馆座位感应',cost:350,desc:'局内学分获取+3%'},
+    {id:'utility_01',icon:'🫖',name:'保温杯预热',cost:350,desc:'开场获得5点精神护盾'},
+    {id:'damage_03',icon:'🔴',name:'笔记重点标红',cost:350,desc:'对精英怪伤害+4%'},
+  ]},
+  { name:'跑图效率', nodes:[
+    {id:'pickup_03',icon:'📦',name:'失物招领雷达',cost:450,desc:'掉落物保留时间+2秒'},
+    {id:'move_02',icon:'🏃',name:'楼梯冲刺',cost:450,desc:'移动速度+2%'},
+    {id:'pickup_04',icon:'🎒',name:'大容量书包',cost:450,desc:'拾取半径+6%'},
+    {id:'utility_02',icon:'📄',name:'小抄整理术',cost:450,desc:'每局首次升级可额外刷新1次'},
+    {id:'recovery_01',icon:'🥘',name:'食堂阿姨照顾',cost:450,desc:'恢复类掉落效果+5%'},
+  ]},
+  { name:'临场应变', nodes:[
+    {id:'survival_04',icon:'🧘',name:'考前深呼吸',cost:550,desc:'精神<30%时减伤+5%'},
+    {id:'damage_04',icon:'🙏',name:'临时抱佛脚',cost:550,desc:'精神<30%时伤害+5%'},
+    {id:'utility_03',icon:'☕',name:'咖啡续杯',cost:550,desc:'咖啡类增益持续+1秒'},
+    {id:'burst_01',icon:'🎆',name:'毕业烟花改良',cost:550,desc:'毕业烟花伤害+8%'},
+    {id:'pickup_05',icon:'🃏',name:'校园卡升级',cost:550,desc:'全场吸附后移速+5%持续3秒'},
+  ]},
+  { name:'高压突破', nodes:[
+    {id:'boss_01',icon:'⚔️',name:'期末冲刺',cost:650,desc:'对Boss伤害+4%'},
+    {id:'survival_05',icon:'😤',name:'厚脸皮答辩',cost:650,desc:'最大精神状态+3%'},
+    {id:'damage_05',icon:'🎯',name:'重点题型预测',cost:650,desc:'自动攻击频率+2%'},
+    {id:'recovery_02',icon:'💊',name:'宿舍药箱',cost:650,desc:'首次精神<20%时恢复5点'},
+    {id:'utility_04',icon:'📔',name:'学霸笔记共享',cost:650,desc:'第二次升级额外多一个候选'},
+  ]},
+  { name:'毕业专精', nodes:[
+    {id:'damage_06',icon:'🏆',name:'满绩点思维',cost:750,desc:'技能伤害+3%'},
+    {id:'survival_06',icon:'🛡️',name:'保研圣体',cost:750,desc:'普通怪接触伤害-3%'},
+    {id:'boss_02',icon:'📜',name:'答辩预演',cost:750,desc:'Boss出场15秒内受伤-5%'},
+    {id:'utility_05',icon:'🎓',name:'毕业论文定稿',cost:750,desc:'首次刷新候选不消耗次数'},
+    {id:'mastery_01',icon:'⭐',name:'成功带证毕业',cost:750,desc:'精神、伤害、移速各+2%'},
+  ]}
+];
+
+// In-game weapon choices
+const WEAPON_CHOICES = [
+  {id:'thermos',icon:'🫖',name:'保温杯',baseDmg:12,atkSpd:1.2,range:90,area:true,desc:'每1.2秒造成范围伤害'},
+  {id:'eraser',icon:'🧹',name:'橡皮擦',baseDmg:8,atkSpd:0.6,range:70,area:false,desc:'快速近战攻击'},
+  {id:'book',icon:'📖',name:'高数课本',baseDmg:20,atkSpd:2.0,range:110,area:true,desc:'强力范围书本投掷'},
+  {id:'pen',icon:'🖊️',name:'自动铅笔',baseDmg:6,atkSpd:0.4,range:140,area:false,desc:'超快单体射击'},
+  {id:'stapler',icon:'📎',name:'订书机',baseDmg:15,atkSpd:1.5,range:80,area:false,desc:'连续射击攻击'},
+  {id:'whistle',icon:'🔔',name:'下课铃声',baseDmg:25,atkSpd:3.0,range:130,area:true,desc:'大范围音波伤害'},
+];
+
+// ─── UI CONTROLLER ────────────────────────────────────────────────────────────
+const UI = {
+  currentTab: 'char',
+  viewingChar: null,
+
+  init() {
+    this.viewingChar = Save.data.selectedChar;
+    this.renderCharGrid();
+    this.renderCharDetail(this.viewingChar);
+    this.renderSkillTree();
+    this.updateScholarship();
+  },
+
+  switchTab(tab) {
+    this.currentTab = tab;
+    document.querySelectorAll('.nav-tab').forEach((t,i) => t.classList.toggle('active', ['char','skill'][i] === tab));
+    document.getElementById('panel-char').classList.toggle('active', tab === 'char');
+    document.getElementById('panel-skill').classList.toggle('active', tab === 'skill');
+  },
+
+  renderCharGrid() {
+    const g = document.getElementById('char-grid');
+    g.innerHTML = '';
+    Object.entries(CHARS).forEach(([id, c]) => {
+      const locked = !Save.data.unlockedChars.includes(id);
+      const sel = Save.data.selectedChar === id;
+      const div = document.createElement('div');
+      div.className = 'char-card' + (sel ? ' selected' : '') + (locked ? ' locked' : '');
+      div.innerHTML = `<div class="char-icon" style="background:rgba(0,0,0,0.3)">${c.icon}</div><div class="char-name">${c.name.slice(0,4)}</div>`;
+      div.onclick = () => { this.viewingChar = id; this.renderCharDetail(id); this.renderCharGrid(); };
+      g.appendChild(div);
+    });
+  },
+
+  renderCharDetail(id) {
+    const c = CHARS[id];
+    const unlocked = Save.data.unlockedChars.includes(id);
+    const selected = Save.data.selectedChar === id;
+    const attrs = [
+      {label:'精神状态', val: c.hp},
+      {label:'移动速度', val: c.spd},
+      {label:'攻击频率', val: c.atkSpd},
+      {label:'拾取范围', val: c.pickR},
+    ];
+    let btn = '';
+    if (selected) {
+      btn = `<button class="menu-btn" style="margin-top:8px;padding:8px 20px;font-size:12px;opacity:0.5" disabled>✓ 当前出战</button>`;
+    } else if (unlocked) {
+      btn = `<button class="menu-btn" style="margin-top:8px;padding:8px 20px;font-size:12px" onclick="UI.selectChar('${id}')">选择出战</button>`;
+    } else {
+      btn = `<button class="menu-btn secondary" style="margin-top:8px;padding:8px 20px;font-size:12px" onclick="UI.unlockChar('${id}',${c.unlockCost})">解锁 ${c.unlockCost}奖学金</button>`;
+    }
+    document.getElementById('char-detail').innerHTML = `
+      <h3>${c.icon} ${c.name}</h3>
+      <p style="color:#88f;font-size:10px;margin-bottom:4px">"${c.quote}"</p>
+      <p>${c.passiveDesc.slice(0,60)}</p>
+      ${attrs.map(a=>`<div class="attr-bar"><div class="attr-label">${a.label}</div><div class="attr-track"><div class="attr-fill" style="width:${Math.min(120,a.val)*0.83}%"></div></div><div style="color:#ddd;font-size:10px;min-width:32px;text-align:right">${a.val}%</div></div>`).join('')}
+      <div class="passive-box"><div class="passive-name">🔮 被动：${c.passive} <span style="background:rgba(80,80,255,0.3);font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px">自动触发</span></div><div class="passive-desc">${c.passiveDesc}</div></div>
+      <div style="pointer-events:all">${btn}</div>
+    `;
+  },
+
+  selectChar(id) {
+    Save.selectChar(id);
+    this.viewingChar = id;
+    this.renderCharGrid();
+    this.renderCharDetail(id);
+    UI.toast(`${CHARS[id].name} 已准备出战`);
+  },
+
+  unlockChar(id, cost) {
+    if (Save.data.scholarship < cost) { UI.toast('奖学金不够，去考场里再卷一局'); return; }
+    if (Save.unlockChar(id, cost)) {
+      this.updateScholarship();
+      this.renderCharGrid();
+      this.renderCharDetail(id);
+      UI.toast(`已解锁「${CHARS[id].name}」`);
+    }
+  },
+
+  renderSkillTree() {
+    const wrap = document.getElementById('skill-scroll');
+    wrap.innerHTML = '';
+    SKILL_SECTIONS.forEach(sec => {
+      const div = document.createElement('div');
+      div.className = 'skill-section';
+      div.innerHTML = `<h4>${sec.name}</h4><div class="skill-nodes" id="sec-${sec.nodes[0].id}"></div>`;
+      wrap.appendChild(div);
+      const row = div.querySelector('.skill-nodes');
+      sec.nodes.forEach(n => {
+        const unlocked = Save.isSkillUnlocked(n.id);
+        const el = document.createElement('div');
+        el.className = 'skill-node' + (unlocked ? ' unlocked' : '');
+        el.title = `${n.name}：${n.desc}\n费用：${n.cost}`;
+        el.textContent = n.icon;
+        el.onclick = () => this.tryUnlockSkill(n);
+        row.appendChild(el);
+      });
+    });
+  },
+
+  tryUnlockSkill(n) {
+    if (Save.isSkillUnlocked(n.id)) { UI.toast(`「${n.name}」已生效`); return; }
+    if (Save.data.scholarship < n.cost) { UI.toast(`还差 ${n.cost - Save.data.scholarship} 奖学金`); return; }
+    Save.unlockSkill(n.id, n.cost);
+    this.updateScholarship();
+    this.renderSkillTree();
+    UI.toast(`解锁「${n.name}」`);
+  },
+
+  updateScholarship() {
+    const el = document.getElementById('scholarship-val');
+    if (el) el.textContent = Save.data.scholarship;
+  },
+
+  toast(msg, dur = 1800) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, dur);
+  },
+
+  showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const s = document.getElementById(id);
+    if (s) s.classList.add('active');
+  }
+};
+
+// ─── GAME ENGINE ─────────────────────────────────────────────────────────────
+const Game = {
+  canvas: null, ctx: null,
+  W: 480, H: 720,
+  state: 'menu', // menu | playing | levelup | settle
+  raf: null,
+  lastTime: 0,
+
+  // player
+  px: 240, py: 360,
+  pMaxHp: 100, pHp: 100,
+  pSpd: 2.2, pBaseSpd: 2.2,
+  pAtkSpd: 1.0, pAtkCooldown: 0,
+  pAtkCount: 0,
+  pPickR: 80,
+  pInvincible: 0,
+  pShield: 0, // damage reduction 0-1
+  pShieldTimer: 0,
+  pShieldCooldown: 0,
+  pBossShield: 0, pBossShieldTimer: 0,
+  pHealBonus: 0,
+  pNewbieSaved: false,
+  pCoffeeTimer: 0, pCoffeeAtkBonus: 0,
+  pKFCBuff: 0, // extra dmg timer
+  pMagnetTimer: 0,
+  pClubSpeedTimer: 0,
+  pLuckTimer: 0,
+  passive_shield_interval: 0,
+
+  // weapons (in-game builds)
+  weapons: [], // {id, level, dmg, atkSpd, range, area, cooldown}
+  weaponOptions: [],
+
+  xp: 0, xpNext: 30, level: 1,
+  coins: 0, kills: 0,
+  gameTime: 0, // elapsed seconds
+  totalTime: 300,
+  phase: 0, // 0=start 1=mid 2=welfare 3=endperiod 4=boss
+
+  // entities
+  enemies: [],
+  projectiles: [], // player bullets
+  enemyProjectiles: [],
+  drops: [],
+  explosions: [],
+  texts: [], // floating texts
+  bossRef: null,
+
+  // skill multipliers (from unlocked skills)
+  sk: {},
+
+  // joystick
+  joyActive: false, joyX: 0, joyY: 0,
+  joyStartX: 0, joyStartY: 0,
+  joyBase: null, joyKnob: null,
+
+  // keyboard
+  keys: {},
+
+  init() {
+    this.canvas = document.getElementById('gc');
+    this.ctx = this.canvas.getContext('2d');
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('keydown', e => { this.keys[e.key] = true; });
+    window.addEventListener('keyup', e => { this.keys[e.key] = false; });
+    this.joyBase = document.getElementById('joystick-base');
+    this.joyKnob = document.getElementById('joystick-knob');
+    const jz = document.getElementById('joystick-zone');
+    jz.addEventListener('touchstart', e => this.touchStart(e), {passive: false});
+    jz.addEventListener('touchmove', e => this.touchMove(e), {passive: false});
+    jz.addEventListener('touchend', e => this.touchEnd(e));
+    jz.addEventListener('mousedown', e => this.touchStart(e));
+    window.addEventListener('mousemove', e => this.touchMove(e));
+    window.addEventListener('mouseup', e => this.touchEnd(e));
+    this.canvas.addEventListener('touchstart', e => e.preventDefault(), {passive:false});
+    requestAnimationFrame(t => this.loop(t));
+  },
+
+  resize() {
+    const ww = window.innerWidth, wh = window.innerHeight;
+    const scale = Math.min(ww / this.W, wh / this.H);
+    this.canvas.width = this.W;
+    this.canvas.height = this.H;
+    this.canvas.style.width = (this.W * scale) + 'px';
+    this.canvas.style.height = (this.H * scale) + 'px';
+  },
+
+  startGame() {
+    this.reset();
+    UI.showScreen('');
+    document.getElementById('hud').style.display = 'block';
+    document.getElementById('boss-hp-wrap').style.display = 'none';
+    document.getElementById('buff-row').innerHTML = '';
+    document.getElementById('joystick-zone').style.display = 'block';
+    this.state = 'playing';
+    UI.toast('深夜的综合教学楼 — 开学摸鱼', 2500);
+    setTimeout(() => UI.toast('✦ 消灭怪物获得学分，5:00前击败灭绝师太！', 3000), 3000);
+  },
+
+  returnMenu() {
+    this.state = 'menu';
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('boss-hp-wrap').style.display = 'none';
+    document.getElementById('joystick-zone').style.display = 'none';
+    document.getElementById('levelup-panel').style.display = 'none';
+    UI.showScreen('screen-menu');
+    UI.init();
+  },
+
+  reset() {
+    const cid = Save.data.selectedChar;
+    const cd = CHARS[cid];
+
+    // Compute skill bonuses
+    const sk = this.sk = {};
+    const uns = Save.data.unlockedSkills;
+    sk.maxHpBonus = (uns.includes('survival_01') ? 0.03 : 0)
+                  + (uns.includes('survival_05') ? 0.03 : 0)
+                  + (uns.includes('mastery_01')  ? 0.02 : 0);
+    sk.healBonus   = (uns.includes('survival_02') ? 0.05 : 0) + (uns.includes('recovery_01') ? 0.05 : 0);
+    sk.pickupBonus = (uns.includes('pickup_01') ? 0.06 : 0) + (uns.includes('pickup_04') ? 0.06 : 0);
+    sk.movBonus    = (uns.includes('move_01') ? 0.02 : 0) + (uns.includes('move_02') ? 0.02 : 0) + (uns.includes('mastery_01') ? 0.02 : 0);
+    sk.atkSpdBonus = (uns.includes('damage_01') ? 0.02 : 0) + (uns.includes('damage_05') ? 0.02 : 0);
+    sk.dmgBonus    = (uns.includes('damage_02') ? 0.03 : 0) + (uns.includes('damage_06') ? 0.03 : 0) + (uns.includes('mastery_01') ? 0.02 : 0);
+    sk.bossDmgBonus= (uns.includes('boss_01') ? 0.04 : 0);
+    sk.normalDmgReduc=(uns.includes('survival_06') ? 0.03 : 0);
+    sk.lowHpReduc  = uns.includes('survival_04') ? 0.05 : 0;
+    sk.lowHpDmg    = uns.includes('damage_04') ? 0.05 : 0;
+    sk.earlyShdDur = uns.includes('survival_03') ? 20 : 0; // seconds of early damage reduction
+    sk.extraDropTime = uns.includes('pickup_03') ? 2 : 0;
+    sk.coinBonus   = uns.includes('pickup_02') ? 0.03 : 0;
+    sk.utilityOrb  = uns.includes('utility_01'); // opening shield
+    sk.fireworkBonus = uns.includes('burst_01') ? 0.08 : 0;
+    sk.absorb_speed_bonus = uns.includes('pickup_05'); // after absorb +5% spd 3s
+    sk.coffeeBonus = uns.includes('utility_03') ? 1 : 0; // +1s coffee
+    sk.medbox = uns.includes('recovery_02'); // first low hp heal 5
+    sk.firstRefresh = uns.includes('utility_02'); // first levelup extra refresh
+    sk.extraChoice = uns.includes('utility_04'); // second levelup extra choice
+    sk.freeRefresh = uns.includes('utility_05'); // first refresh free
+    sk.bossEntry15 = uns.includes('boss_02'); // boss entry 15s -5% dmg
+
+    this.pMaxHp = Math.round(cd.hp * (1 + sk.maxHpBonus));
+    this.pHp = this.pMaxHp;
+    this.pBaseSpd = 2.2 * (cd.spd / 100) * (1 + sk.movBonus);
+    this.pSpd = this.pBaseSpd;
+    this.pAtkSpd = (cd.atkSpd / 100) * (1 + sk.atkSpdBonus);
+    this.pPickR = 80 * (cd.pickR / 100) * (1 + sk.pickupBonus);
+    this.pHealBonus = sk.healBonus;
+    this.pInvincible = 0;
+    this.pNewbieSaved = false;
+    this.pShield = 0; this.pShieldTimer = 0; this.pShieldCooldown = 0;
+    this.pBossShield = 0; this.pBossShieldTimer = 0;
+    this.pCoffeeTimer = 0; this.pCoffeeAtkBonus = 0;
+    this.pKFCBuff = 0; this.pMagnetTimer = 0;
+    this.pClubSpeedTimer = 0; this.pLuckTimer = 0;
+    this.pAtkCooldown = 0; this.pAtkCount = 0;
+    this.passive_shield_interval = 0;
+    this.medboxUsed = false;
+
+    if (sk.utilityOrb) this.pShield = 0.15; // 5pt shield = ~15% temp
+
+    this.px = this.W / 2; this.py = this.H / 2;
+    this.xp = 0; this.xpNext = 30; this.level = 1;
+    this.coins = 0; this.kills = 0;
+    this.gameTime = 0; this.phase = 0;
+    this.enemies = []; this.projectiles = [];
+    this.enemyProjectiles = []; this.drops = [];
+    this.explosions = []; this.texts = [];
+    this.bossRef = null;
+
+    // Start with one weapon
+    this.weapons = [{ id: 'thermos', level: 1, dmg: 12, atkSpd: 1.2 * this.pAtkSpd, range: 90, area: true, cooldown: 0 }];
+    this.weaponOptions = [];
+    this.spawnTimer = 0;
+    this.spawnInterval = 1.5;
+    this.wavePhase = 0;
+    this.charId = cid;
+    this.bossEntryTimer = 0;
+    this.freshtickTimer = 0;
+
+    this.updateHUD();
+  },
+
+  loop(ts) {
+    const dt = Math.min((ts - (this.lastTime || ts)) / 1000, 0.05);
+    this.lastTime = ts;
+    this.raf = requestAnimationFrame(t => this.loop(t));
+
+    if (this.state === 'playing') {
+      this.update(dt);
+      this.draw();
+    } else {
+      this.drawBg();
+    }
+  },
+
+  update(dt) {
+    this.gameTime += dt;
+    const gt = this.gameTime;
+
+    // Phase transitions
+    if (gt >= 150 && gt < 165 && this.phase < 2) { this.phase = 2; UI.toast('🎉 社团招新开始！传单怪正在涌入！', 3000); }
+    if (gt >= 165 && gt < 270 && this.phase < 3) { this.phase = 3; UI.toast('📚 招新结束，期末周正式开始！', 2500); }
+    if (gt >= 240 && this.phase < 4 && !this.bossRef) { this.phase = 4; this.spawnBoss(); }
+    if (gt >= 300 && !this.bossRef) { this.settle(false); return; }
+
+    // Player movement
+    let mvX = 0, mvY = 0;
+    if (this.keys['ArrowLeft'] || this.keys['a'] || this.keys['A']) mvX -= 1;
+    if (this.keys['ArrowRight'] || this.keys['d'] || this.keys['D']) mvX += 1;
+    if (this.keys['ArrowUp'] || this.keys['w'] || this.keys['W']) mvY -= 1;
+    if (this.keys['ArrowDown'] || this.keys['s'] || this.keys['S']) mvY += 1;
+    if (this.joyActive) { mvX = this.joyX; mvY = this.joyY; }
+    const mlen = Math.sqrt(mvX*mvX + mvY*mvY);
+    if (mlen > 0) {
+      let spd = this.pSpd * 60;
+      // Club runner passive
+      if (this.charId === 'club_runner' && this.pClubSpeedTimer > 0) spd *= 1.06;
+      // Thesis senior low hp
+      if (this.charId === 'thesis_senior' && this.pHp / this.pMaxHp < 0.35) spd *= 1.08;
+      this.px = Math.max(12, Math.min(this.W-12, this.px + (mvX/mlen)*spd*dt));
+      this.py = Math.max(12, Math.min(this.H-12, this.py + (mvY/mlen)*spd*dt));
+    }
+
+    // Passive timers
+    if (this.pInvincible > 0) this.pInvincible -= dt;
+    if (this.pShieldTimer > 0) { this.pShieldTimer -= dt; if (this.pShieldTimer <= 0) this.pShield = 0; }
+    if (this.pShieldCooldown > 0) this.pShieldCooldown -= dt;
+    if (this.pBossShieldTimer > 0) { this.pBossShieldTimer -= dt; if (this.pBossShieldTimer <= 0) this.pBossShield = 0; }
+    if (this.pCoffeeTimer > 0) { this.pCoffeeTimer -= dt; if (this.pCoffeeTimer <= 0) this.pCoffeeAtkBonus = 0; }
+    if (this.pKFCBuff > 0) this.pKFCBuff -= dt;
+    if (this.pMagnetTimer > 0) this.pMagnetTimer -= dt;
+    if (this.pClubSpeedTimer > 0) this.pClubSpeedTimer -= dt;
+    if (this.pLuckTimer > 0) this.pLuckTimer -= dt;
+    if (this.bossEntryTimer > 0) this.bossEntryTimer -= dt;
+
+    // Library guardian passive shield
+    if (this.charId === 'library_guardian') {
+      const interval = (this.phase === 4) ? 35 : 45;
+      this.passive_shield_interval += dt;
+      if (this.passive_shield_interval >= interval) {
+        this.passive_shield_interval = 0;
+        this.pShield = 0.3; this.pShieldTimer = 3;
+        this.addText(this.px, this.py - 30, '🛡️ 自习区护盾', '#88f');
+      }
+    }
+
+    // Spawning
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnEnemies();
+      this.spawnTimer = this.getSpawnInterval();
+    }
+
+    // Weapons
+    this.updateWeapons(dt);
+
+    // Enemy update
+    this.updateEnemies(dt);
+
+    // Projectiles
+    this.updateProjectiles(dt);
+
+    // Enemy projectiles
+    this.updateEnemyProjectiles(dt);
+
+    // Drops
+    this.updateDrops(dt);
+
+    // Explosions
+    this.explosions = this.explosions.filter(e => { e.t -= dt; return e.t > 0; });
+
+    // Texts
+    this.texts = this.texts.filter(t => {
+      t.life -= dt; t.y -= dt * 30; t.alpha = t.life / t.maxLife;
+      return t.life > 0;
+    });
+
+    // Magnet: pull all drops
+    if (this.pMagnetTimer > 0) {
+      this.drops.forEach(d => {
+        const dx = this.px - d.x, dy = this.py - d.y;
+        const dist = Math.sqrt(dx*dx+dy*dy);
+        if (dist > 0) { d.x += dx/dist * 720 * dt; d.y += dy/dist * 720 * dt; }
+      });
+    }
+
+    this.updateHUD();
+    this.updateBuffIcons();
+  },
+
+  getSpawnInterval() {
+    const gt = this.gameTime;
+    if (gt < 60) return 1.5;
+    if (gt < 150) return 1.1;
+    if (gt < 165) return 0.5; // welfare
+    if (gt < 240) return 0.9;
+    return 1.8; // boss phase
+  },
+
+  spawnEnemies() {
+    const gt = this.gameTime;
+    if (this.phase === 4) {
+      // boss phase: fewer minions
+      const count = 3;
+      for (let i = 0; i < count; i++) this.spawnEnemy(['textbook','ddl_clock'][Math.floor(Math.random()*2)]);
+      return;
+    }
+    if (this.phase === 2) {
+      // welfare wave
+      for (let i = 0; i < 10; i++) this.spawnEnemy('club_flyer');
+      return;
+    }
+    const pool = ['textbook', 'ddl_clock'];
+    if (gt >= 165) pool.push('single_dog');
+    const count = gt < 60 ? 3 : gt < 150 ? 5 : 6;
+    for (let i = 0; i < count; i++) {
+      const w = gt >= 165 ? (Math.random() < 0.15 ? 'single_dog' : pool[Math.floor(Math.random()*2)]) : pool[Math.floor(Math.random()*2)];
+      this.spawnEnemy(w);
+    }
+  },
+
+  spawnEnemy(type) {
+    const side = Math.floor(Math.random()*4);
+    let x, y;
+    if (side === 0) { x = Math.random()*this.W; y = -20; }
+    else if (side === 1) { x = this.W+20; y = Math.random()*this.H; }
+    else if (side === 2) { x = Math.random()*this.W; y = this.H+20; }
+    else { x = -20; y = Math.random()*this.H; }
+
+    const configs = {
+      textbook: { name:'高数课本', icon:'📗', hp:18, atk:5, spd:55, radius:14, drop:1, color:'#4a8' },
+      ddl_clock:{ name:'DDL闹钟', icon:'⏰', hp:25, atk:6, spd:48, radius:16, drop:2, color:'#fa4' },
+      club_flyer:{ name:'社团传单怪', icon:'📋', hp:4, atk:1, spd:25, radius:12, drop:2, color:'#f8a' },
+      single_dog:{ name:'单身狗的怨念', icon:'🍋', hp:35, atk:8, spd:50, radius:20, drop:3, color:'#ff0', ranged:true, atkRange:280, safeRange:180 },
+    };
+    const cfg = configs[type];
+    if (!cfg) return;
+    const cnt = this.enemies.filter(e=>e.type===type).length;
+    const maxCnt = type === 'club_flyer' ? 120 : type === 'single_dog' ? 12 : 60;
+    if (cnt >= maxCnt) return;
+
+    this.enemies.push({
+      type, x, y, hp: cfg.hp, maxHp: cfg.hp,
+      atk: cfg.atk, spd: cfg.spd/60, radius: cfg.radius,
+      drop: cfg.drop, color: cfg.color, icon: cfg.icon, name: cfg.name,
+      ranged: cfg.ranged || false, atkRange: cfg.atkRange || 0, safeRange: cfg.safeRange || 0,
+      atkCooldown: Math.random() * 2.2,
+      sideMove: 0, sideMoveTimer: 0,
+    });
+  },
+
+  spawnBoss() {
+    UI.toast('⚠️ 警告：高数教研组长·灭绝师太 已进入考场！', 4000);
+    document.getElementById('boss-hp-wrap').style.display = 'block';
+    this.bossRef = {
+      type: 'boss', x: this.W/2, y: 80,
+      hp: 1800, maxHp: 1800,
+      atk: 7, spd: 36/60, radius: 50, color: '#f0f', icon: '👩‍🏫',
+      phase: 1, skill1Cd: 3.5, skill2Cd: 6.0, skill3Cd: 99,
+      s1Timer: 0, s2Timer: 0, s3Timer: 0,
+    };
+    if (this.sk.bossEntry15) { this.pBossShield = 0.05; this.pBossShieldTimer = 15; }
+    this.bossEntryTimer = 15;
+    this.enemies.push(this.bossRef);
+  },
+
+  updateWeapons(dt) {
+    this.weapons.forEach(w => {
+      w.cooldown -= dt;
+      if (w.cooldown <= 0) {
+        const atkRate = 1.0 / (w.atkSpd * this.pAtkSpd * (1 + this.pCoffeeAtkBonus));
+        w.cooldown = atkRate;
+        this.fireWeapon(w);
+        this.pAtkCount++;
+        // KFC warrior passive: every 20th attack AOE
+        if (this.charId === 'kfc_warrior' && this.pAtkCount % 20 === 0) {
+          this.explodeAOE(this.px, this.py, 70, w.dmg * 0.6, false);
+          this.addText(this.px, this.py - 40, '🍗 香辣暴击！', '#f84');
+        }
+      }
+    });
+  },
+
+  fireWeapon(w) {
+    // Find nearest enemy
+    let nearest = null, nDist = Infinity;
+    this.enemies.forEach(e => {
+      const dx = e.x - this.px, dy = e.y - this.py;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if (d < nDist) { nDist = d; nearest = e; }
+    });
+    if (!nearest) return;
+
+    const atkR = w.range * (1 + (this.sk.pickupBonus ? 0 : 0)); // range is fixed for weapon
+    // check within range
+    if (nDist > atkR + 120) return; // soft range
+
+    const dx = nearest.x - this.px, dy = nearest.y - this.py;
+    const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+    const spd = 300;
+
+    const dmgMult = (1 + this.sk.dmgBonus)
+      * (this.pHp/this.pMaxHp < 0.3 ? 1 + this.sk.lowHpDmg : 1)
+      * (this.pKFCBuff > 0 ? 1.1 : 1);
+
+    this.projectiles.push({
+      x: this.px, y: this.py,
+      vx: dx/dist * spd, vy: dy/dist * spd,
+      dmg: Math.ceil(w.dmg * dmgMult),
+      area: w.area, areaR: 50, radius: 6,
+      life: 1.5, target: nearest,
+    });
+  },
+
+  updateProjectiles(dt) {
+    this.projectiles = this.projectiles.filter(p => {
+      p.life -= dt;
+      if (p.life <= 0) return false;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      // Check hit
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const dx = e.x - p.x, dy = e.y - p.y;
+        const d = Math.sqrt(dx*dx+dy*dy);
+        if (d < e.radius + p.radius) {
+          let dmg = p.dmg;
+          if (e === this.bossRef) dmg = Math.ceil(dmg * (1 + this.sk.bossDmgBonus) * (this.bossEntryTimer > 0 ? 1 : 1));
+          if (e.type !== 'boss' && !['textbook','ddl_clock','single_dog','club_flyer'].includes(e.type)) dmg = Math.ceil(dmg * 1.04); // elite bonus
+          this.damageEnemy(e, dmg);
+          if (p.area) this.explodeAOE(p.x, p.y, p.areaR, Math.ceil(p.dmg * 0.5), true);
+          return false;
+        }
+      }
+      return true;
+    });
+  },
+
+  damageEnemy(e, dmg) {
+    e.hp -= dmg;
+    this.addText(e.x, e.y - e.radius, `-${dmg}`, e === this.bossRef ? '#f88' : '#ff0');
+    if (e.hp <= 0) this.killEnemy(e);
+    else if (e === this.bossRef) this.updateBossHp();
+  },
+
+  killEnemy(e) {
+    const idx = this.enemies.indexOf(e);
+    if (idx >= 0) this.enemies.splice(idx, 1);
+    if (e === this.bossRef) {
+      this.bossRef = null;
+      document.getElementById('boss-hp-wrap').style.display = 'none';
+      this.settle(true);
+      return;
+    }
+    this.kills++;
+    const coinMult = 1 + this.sk.coinBonus + (this.pLuckTimer > 0 ? 0.3 : 0);
+    const coins = Math.ceil(e.drop * coinMult);
+    this.coins += coins;
+    this.gainXP(coins * 2);
+    // Spawn drop
+    this.spawnDrop(e.x, e.y, e.type === 'club_flyer' ? 'welfare' : 'normal');
+    this.explosions.push({ x: e.x, y: e.y, r: e.radius * 2.5, color: e.color, t: 0.3 });
+  },
+
+  spawnDrop(x, y, dropGroup) {
+    const r = Math.random();
+    let type = null;
+    if (dropGroup === 'welfare') {
+      if (r < 0.25) type = 'bigcoin';
+      else if (r < 0.45) type = 'magnet';
+      else if (r < 0.60) type = 'firework';
+      else if (r < 0.75) type = 'heal';
+      else if (r < 0.85) type = 'ladle'; // random bonus
+      else if (r < 0.92) type = 'coin';
+    } else {
+      if (r < 0.40) type = 'coin';
+      else if (r < 0.60) type = 'bigcoin';
+      else if (r < 0.72) type = 'heal';
+      else if (r < 0.82) type = 'coffee';
+      else if (r < 0.88) type = 'magnet';
+      else if (r < 0.92) type = 'firework';
+      else if (r < 0.96) type = 'carp'; // lucky
+    }
+    if (!type) return;
+    const icons = { coin:'💰', bigcoin:'⭐', heal:'🍱', coffee:'☕', magnet:'📡', firework:'🎆', ladle:'🥄', carp:'🐟' };
+    const extraLife = this.sk.extraDropTime || 0;
+    this.drops.push({
+      x, y, type, icon: icons[type] || '?',
+      life: 6 + extraLife, maxLife: 6 + extraLife,
+      vx: (Math.random()-0.5)*60, vy: (Math.random()-0.5)*60,
+    });
+  },
+
+  updateDrops(dt) {
+    this.drops = this.drops.filter(d => {
+      d.life -= dt;
+      if (d.life <= 0) return false;
+      // velocity decay
+      d.x += d.vx * dt; d.vx *= (1 - 4*dt);
+      d.y += d.vy * dt; d.vy *= (1 - 4*dt);
+      // attract to player within pickR
+      const dx = this.px - d.x, dy = this.py - d.y;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      if (dist < this.pPickR) {
+        const spd = 360;
+        d.x += dx/dist * spd * dt;
+        d.y += dy/dist * spd * dt;
+      }
+      // Pickup
+      if (dist < 18) {
+        this.collectDrop(d);
+        return false;
+      }
+      return true;
+    });
+  },
+
+  collectDrop(d) {
+    const healBonus = 1 + this.pHealBonus;
+    switch (d.type) {
+      case 'coin': {
+        const c = Math.ceil(3 * (1 + this.sk.coinBonus));
+        this.coins += c; this.gainXP(c*2);
+        this.addText(d.x, d.y-20, `+${c}💰`, '#ffe066');
+        break;
+      }
+      case 'bigcoin': {
+        const c = Math.ceil(8 * (1 + this.sk.coinBonus));
+        this.coins += c; this.gainXP(c*2);
+        this.addText(d.x, d.y-20, `+${c}⭐`, '#ffe066');
+        // Club runner passive
+        if (this.charId === 'club_runner') { this.pClubSpeedTimer = 8; this.addText(d.x, d.y-40,'⚡跑腿加速','#f84'); }
+        break;
+      }
+      case 'heal': {
+        const h = Math.ceil(20 * healBonus);
+        this.pHp = Math.min(this.pMaxHp, this.pHp + h);
+        this.addText(d.x, d.y-20, `+${h}❤️`, '#f88');
+        UI.toast('阿姨多给了点！');
+        break;
+      }
+      case 'coffee': {
+        const dur = 10 + (this.sk.coffeeBonus||0);
+        this.pCoffeeTimer = dur; this.pCoffeeAtkBonus = 0.15;
+        this.addText(d.x, d.y-20, '☕ 续命！', '#fa0');
+        UI.toast('罐装咖啡！攻速提升15%');
+        break;
+      }
+      case 'magnet': {
+        this.pMagnetTimer = 0.01; // instant all-attract
+        // Pull all existing drops instantly
+        this.drops.forEach(dr => {
+          const dx = this.px - dr.x, dy = this.py - dr.y;
+          const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+          dr.vx = dx/dist * 720; dr.vy = dy/dist * 720;
+        });
+        if (this.sk.absorb_speed_bonus) { this.pSpd = this.pBaseSpd * 1.05; setTimeout(()=>this.pSpd=this.pBaseSpd, 3000); }
+        this.addText(d.x, d.y-20, '📡 全场吸附！', '#0cf');
+        UI.toast('校园卡失而复得！全场吸附');
+        break;
+      }
+      case 'firework': {
+        const dmg = Math.ceil(60 * (1 + this.sk.fireworkBonus));
+        this.explodeAOE(this.px, this.py, 180, dmg, false, true);
+        this.addText(this.px, this.py-50, `🎆 毕业烟花！${dmg}伤害`, '#ff8');
+        UI.toast('毕业烟花！范围清场！');
+        break;
+      }
+      case 'ladle': { // random bonus
+        const r = Math.random();
+        if (r < 0.4) { const c=5; this.coins+=c; this.addText(d.x,d.y-20,`阿姨多给了点学分+${c}`,'#ffe066'); }
+        else if (r < 0.7) { const h=Math.ceil(15*healBonus); this.pHp=Math.min(this.pMaxHp,this.pHp+h); this.addText(d.x,d.y-20,`阿姨看你太累了+${h}❤️`,'#f88'); }
+        else if (r < 0.9) { this.pKFCBuff = 8; this.addText(d.x,d.y-20,'今天有鸡腿！伤害+10%','#f84'); }
+        else { this.pCoffeeTimer = 8; this.pCoffeeAtkBonus = 0.1; this.addText(d.x,d.y-20,'续命成功！攻速+10%','#fa0'); }
+        break;
+      }
+      case 'carp': {
+        this.pLuckTimer = 12;
+        this.addText(d.x, d.y-20, '🐟 考试锦鲤！幸运+30%', '#f0f');
+        break;
+      }
+    }
+  },
+
+  explodeAOE(x, y, r, dmg, isBulletAOE, isBigFx) {
+    const enemies = [...this.enemies];
+    enemies.forEach(e => {
+      const dx = e.x - x, dy = e.y - y;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if (d <= r + e.radius) {
+        let eDmg = dmg;
+        if (isBulletAOE) eDmg = Math.ceil(eDmg * 0.7);
+        if (e === this.bossRef) eDmg = Math.ceil(eDmg * 0.5);
+        this.damageEnemy(e, eDmg);
+      }
+    });
+    this.explosions.push({ x, y, r, color: isBigFx ? '#ff6' : '#fa8', t: isBigFx ? 0.5 : 0.25 });
+  },
+
+  updateEnemies(dt) {
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!e) continue;
+      const dx = this.px - e.x, dy = this.py - e.y;
+      const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+
+      if (e === this.bossRef) {
+        this.updateBoss(e, dt, dx, dy, dist);
+      } else if (e.ranged) {
+        // Single dog ranged AI
+        if (dist > e.atkRange) { e.x += dx/dist*e.spd*dt*60; e.y += dy/dist*e.spd*dt*60; }
+        else if (dist < e.safeRange) { e.x -= dx/dist*e.spd*dt*60; e.y -= dy/dist*e.spd*dt*60; }
+        else {
+          // Strafe
+          e.sideMoveTimer -= dt;
+          if (e.sideMoveTimer <= 0) { e.sideMove = (Math.random()>0.5?1:-1); e.sideMoveTimer = 1.2; }
+          const px2 = -dy/dist, py2 = dx/dist;
+          e.x += px2*e.sideMove*e.spd*dt*60*0.5;
+          e.y += py2*e.sideMove*e.spd*dt*60*0.5;
+        }
+        // Shoot
+        e.atkCooldown -= dt;
+        if (e.atkCooldown <= 0 && dist <= e.atkRange) {
+          e.atkCooldown = 2.2;
+          this.enemyProjectiles.push({
+            x: e.x, y: e.y,
+            vx: dx/dist*180, vy: dy/dist*180,
+            dmg: 8, radius: 10, life: 4, color: '#ff0'
+          });
+        }
+        // Contact
+        if (dist < e.radius + 18) this.hitPlayer(e.atk, dt);
+      } else {
+        // Chase AI
+        e.x += dx/dist * e.spd * dt * 60;
+        e.y += dy/dist * e.spd * dt * 60;
+        if (dist < e.radius + 18) this.hitPlayer(e.atk, dt);
+      }
+    }
+  },
+
+  updateBoss(boss, dt, dx, dy, dist) {
+    // Move toward player slowly
+    if (dist > 60) { boss.x += dx/dist*boss.spd*dt*60; boss.y += dy/dist*boss.spd*dt*60; }
+
+    // Phase check
+    const hpRatio = boss.hp / boss.maxHp;
+    if (hpRatio < 0.25) boss.phase = 3;
+    else if (hpRatio < 0.60) boss.phase = 2;
+    else boss.phase = 1;
+
+    // Update skill cooldowns based on phase
+    if (boss.phase >= 2) { boss.skill1Cd = 3.2; boss.skill2Cd = 5.5; }
+    if (boss.phase >= 3) { boss.skill1Cd = 3.0; boss.skill2Cd = 5.0; }
+
+    boss.s1Timer -= dt; boss.s2Timer -= dt; boss.s3Timer -= dt;
+
+    // Skill 1: resit notice (spread bullets)
+    if (boss.s1Timer <= 0) {
+      boss.s1Timer = boss.skill1Cd;
+      const count = boss.phase === 1 ? 6 : boss.phase === 2 ? 8 : 9;
+      const spd = boss.phase === 1 ? 200 : boss.phase === 2 ? 210 : 220;
+      const dmg = boss.phase === 1 ? 7 : boss.phase === 2 ? 8 : 9;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2;
+        this.enemyProjectiles.push({ x:boss.x, y:boss.y, vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, dmg, radius:10, life:2, color:'#f04', boss:true });
+      }
+    }
+
+    // Skill 2: slow circles
+    if (boss.s2Timer <= 0) {
+      boss.s2Timer = boss.skill2Cd;
+      const count = boss.phase === 1 ? 2 : boss.phase === 2 ? 3 : 4;
+      for (let i = 0; i < count; i++) {
+        const ax = this.px + (Math.random()-0.5)*120, ay = this.py + (Math.random()-0.5)*120;
+        this.explosions.push({ x:ax, y:ay, r:70, color:'#90f', t:3.5, isSlowZone:true, slowR:70, px:ax, py:ay });
+      }
+      UI.toast('📋 点名签到圈！');
+    }
+
+    // Skill 3: final roll call (from phase 2)
+    if (boss.phase >= 2 && boss.s3Timer <= 0) {
+      boss.s3Timer = boss.phase === 2 ? 9 : 8;
+      const tx = this.px, ty = this.py;
+      // red warning circle
+      this.explosions.push({ x:tx, y:ty, r:90, color:'#f44', t:1.1, warn:true });
+      setTimeout(() => {
+        if (this.state !== 'playing') return;
+        const dx2 = tx - this.px, dy2 = ty - this.py;
+        if (Math.sqrt(dx2*dx2+dy2*dy2) < 90) this.hitPlayer(14, 0, true);
+        this.explosions.push({ x:tx, y:ty, r:90, color:'#f44', t:0.3 });
+        this.addText(tx, ty-40, '📚 期末点名！', '#f44');
+      }, 1100);
+    }
+
+    // Contact
+    if (dist < boss.radius + 18) this.hitPlayer(boss.atk, dt);
+
+    // Slow zones affect player
+    this.explosions.forEach(ex => {
+      if (!ex.isSlowZone) return;
+      const dx2 = this.px - ex.px, dy2 = this.py - ex.py;
+      if (Math.sqrt(dx2*dx2+dy2*dy2) < ex.slowR) this.pSpd = this.pBaseSpd * 0.72;
+      else if (this.pSpd < this.pBaseSpd) this.pSpd = this.pBaseSpd;
+    });
+  },
+
+  updateEnemyProjectiles(dt) {
+    // Also check slow zones reset speed
+    let inSlow = false;
+    this.explosions.forEach(ex => {
+      if (!ex.isSlowZone) return;
+      const dx = this.px - ex.px, dy = this.py - ex.py;
+      if (Math.sqrt(dx*dx+dy*dy) < ex.slowR) inSlow = true;
+    });
+    if (!inSlow && this.pSpd < this.pBaseSpd) this.pSpd = this.pBaseSpd;
+
+    this.enemyProjectiles = this.enemyProjectiles.filter(p => {
+      p.life -= dt;
+      if (p.life <= 0) return false;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const dx = this.px - p.x, dy = this.py - p.y;
+      if (Math.sqrt(dx*dx+dy*dy) < p.radius + 14) {
+        this.hitPlayer(p.dmg, 0, true);
+        return false;
+      }
+      return true;
+    });
+  },
+
+  hitPlayer(dmg, dt, direct) {
+    if (this.pInvincible > 0) return;
+    if (!direct && dt) {
+      // contact damage is per-frame, rate-limit it
+      if (!this._contactTimer) this._contactTimer = 0;
+      this._contactTimer -= dt;
+      if (this._contactTimer > 0) return;
+      this._contactTimer = 0.5;
+    }
+    let realDmg = dmg;
+    const sk = this.sk;
+    // shield
+    if (this.pShield > 0) realDmg = Math.ceil(realDmg * (1 - this.pShield));
+    if (this.pBossShield > 0) realDmg = Math.ceil(realDmg * (1 - this.pBossShield));
+    // low hp reduction
+    if (this.pHp/this.pMaxHp < 0.3) realDmg = Math.ceil(realDmg * (1 - sk.lowHpReduc));
+    // normal monster damage reduction
+    if (sk.normalDmgReduc > 0) realDmg = Math.ceil(realDmg * (1 - sk.normalDmgReduc));
+    // early game
+    if (this.gameTime < sk.earlyShdDur) realDmg = Math.ceil(realDmg * 0.95);
+
+    // Newbie protection
+    if (this.charId === 'exam_freshman' && !this.pNewbieSaved && this.pHp - realDmg <= 0) {
+      this.pHp = 1; this.pNewbieSaved = true;
+      this.pInvincible = 2;
+      this.addText(this.px, this.py - 40, '🛡️ 新生保护！', '#ff0');
+      UI.toast('新生保护触发！2秒无敌');
+      return;
+    }
+
+    // Medbox skill
+    if (!this.medboxUsed && sk.medbox && this.pHp - realDmg <= 0.2 * this.pMaxHp) {
+      this.pHp = Math.min(this.pMaxHp, (this.pHp - realDmg) + 5);
+      this.medboxUsed = true;
+      this.addText(this.px, this.py-40, '💊 宿舍药箱！+5❤️', '#f88');
+      return;
+    }
+
+    this.pHp = Math.max(0, this.pHp - realDmg);
+    this.addText(this.px, this.py - 30, `-${realDmg}`, '#f44');
+
+    // Thesis senior: low hp buff display
+    if (this.charId === 'thesis_senior' && this.pHp / this.pMaxHp < 0.35) {
+      this.addText(this.px, this.py - 50, '📝 赶论文爆发！', '#a4f');
+    }
+
+    if (this.pHp <= 0) { this.pHp = 0; this.settle(false); }
+  },
+
+  gainXP(amount) {
+    this.xp += amount;
+    while (this.xp >= this.xpNext) {
+      this.xp -= this.xpNext;
+      this.level++;
+      this.xpNext = Math.round(this.xpNext * 1.4);
+      this.showLevelUp();
+    }
+  },
+
+  showLevelUp() {
+    if (this.state !== 'playing') return;
+    this.state = 'levelup';
+    const panel = document.getElementById('levelup-panel');
+    const cards = document.getElementById('choice-cards');
+    panel.style.display = 'flex';
+
+    // Build choices from weapons not yet owned and upgrades
+    const options = [];
+    // Existing weapons: upgrade
+    this.weapons.forEach(w => {
+      if (w.level < 5) options.push({ type:'upgrade', weapon:w, icon: WEAPON_CHOICES.find(wc=>wc.id===w.id)?.icon||'⚔️', name:`${WEAPON_CHOICES.find(wc=>wc.id===w.id)?.name||w.id} Lv.${w.level+1}`, desc:`攻击力 +${Math.round(w.dmg*0.25)} 攻速 +3%` });
+    });
+    // New weapons
+    WEAPON_CHOICES.forEach(wc => {
+      if (!this.weapons.find(w=>w.id===wc.id)) options.push({ type:'new', wc, icon:wc.icon, name:wc.name, desc:wc.desc });
+    });
+    // Shuffle and pick 3
+    const chosen = options.sort(()=>Math.random()-0.5).slice(0, 3);
+    if (chosen.length === 0) chosen.push({ type:'stat', icon:'❤️', name:'精神强化', desc:'最大精神状态+10' });
+
+    cards.innerHTML = '';
+    chosen.forEach(opt => {
+      const div = document.createElement('div');
+      div.className = 'choice-card';
+      div.innerHTML = `<div class="icon">${opt.icon}</div><div class="name">${opt.name}</div><div class="desc">${opt.desc}</div>`;
+      div.onclick = () => this.pickChoice(opt);
+      cards.appendChild(div);
+    });
+  },
+
+  pickChoice(opt) {
+    if (opt.type === 'upgrade') {
+      opt.weapon.level++;
+      opt.weapon.dmg = Math.ceil(opt.weapon.dmg * 1.25);
+      opt.weapon.atkSpd = opt.weapon.atkSpd * 1.03;
+    } else if (opt.type === 'new') {
+      this.weapons.push({ id:opt.wc.id, level:1, dmg:opt.wc.baseDmg, atkSpd:opt.wc.atkSpd, range:opt.wc.range, area:opt.wc.area, cooldown:0 });
+    } else {
+      this.pMaxHp += 10; this.pHp = Math.min(this.pMaxHp, this.pHp + 10);
+    }
+    document.getElementById('levelup-panel').style.display = 'none';
+    this.state = 'playing';
+  },
+
+  updateBossHp() {
+    if (!this.bossRef) return;
+    const pct = Math.max(0, this.bossRef.hp / this.bossRef.maxHp) * 100;
+    document.getElementById('boss-hp-fill').style.width = pct + '%';
+  },
+
+  addText(x, y, txt, color) {
+    this.texts.push({ x, y, txt, color: color||'#fff', life: 1.0, maxLife: 1.0, alpha: 1 });
+  },
+
+  settle(win) {
+    if (this.state === 'settle' || this.state === 'menu') return;
+    this.state = 'settle';
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('boss-hp-wrap').style.display = 'none';
+    document.getElementById('levelup-panel').style.display = 'none';
+    document.getElementById('joystick-zone').style.display = 'none';
+
+    const surviveSec = Math.min(this.gameTime, 300);
+    const scholarship = Math.floor(100 * surviveSec / 300);
+
+    // Rating
+    let rating = win ? '🎓 成功带证毕业' : '😰 精神崩溃，遗憾退学';
+    if (win) {
+      if (this.pHp >= this.pMaxHp) rating = '👑 保研圣体';
+      else if (this.kills > 450) rating = '⚔️ 自习室战神';
+      else if (this.pHp / this.pMaxHp < 0.2) rating = '🔥 极限补考王';
+      else if (surviveSec < 270) rating = '⚡ 速通卷王';
+    } else {
+      if (surviveSec < 60) rating = '😭 开学第一天就破防';
+      else if (surviveSec > 180) rating = '💔 差点就毕业了';
+    }
+
+    const actual = Save.addScholarship(scholarship);
+    const isFirst = win && !Save.data.firstClear['level_01'];
+    if (isFirst) { Save.data.firstClear['level_01'] = true; Save.save(); }
+
+    const mm = Math.floor(surviveSec/60), ss = Math.floor(surviveSec%60);
+    const timeStr = `${mm.toString().padStart(2,'0')}:${ss.toString().padStart(2,'0')}`;
+
+    document.getElementById('settle-title').textContent = win ? '🎓 恭喜你，成功带证毕业！' : '😢 精神崩溃，遗憾退学';
+    document.getElementById('settle-title').style.color = win ? '#ffe066' : '#aaa';
+    document.getElementById('settle-rating').textContent = rating;
+    document.getElementById('settle-rating').style.color = win ? '#88f' : '#888';
+
+    const char = CHARS[this.charId];
+    document.getElementById('settle-stats').innerHTML = `
+      <div class="stat-row"><div class="stat-label">存活时间</div><div class="stat-val">${timeStr}</div></div>
+      <div class="stat-row"><div class="stat-label">击杀数</div><div class="stat-val">${this.kills}</div></div>
+      <div class="stat-row"><div class="stat-label">最高等级</div><div class="stat-val">Lv.${this.level}</div></div>
+      <div class="stat-row"><div class="stat-label">Boss结果</div><div class="stat-val">${win ? '✅ 已击败' : '❌ 未击败'}</div></div>
+      <div class="stat-row"><div class="stat-label">角色</div><div class="stat-val">${char.icon} ${char.name}</div></div>
+    `;
+    document.getElementById('settle-rewards').innerHTML = `
+      <div class="reward-row"><div class="reward-label">首通饭卡</div><div class="reward-val">${isFirst ? '+30🍱' : '已领取'}</div></div>
+      <div class="reward-row"><div class="reward-label">存活奖学金</div><div class="reward-val">+${actual} 🎓</div></div>
+      <div class="reward-row"><div class="reward-label">总奖学金</div><div class="reward-val">${Save.data.scholarship} 🎓</div></div>
+    `;
+
+    UI.showScreen('screen-settle');
+  },
+
+  updateHUD() {
+    const hpPct = Math.max(0, this.pHp / this.pMaxHp * 100);
+    const xpPct = Math.min(100, this.xp / this.xpNext * 100);
+    document.getElementById('hp-fill').style.width = hpPct + '%';
+    document.getElementById('hp-fill').style.background = hpPct > 50 ? 'linear-gradient(90deg,#4f4,#8f8)' : hpPct > 25 ? 'linear-gradient(90deg,#ff4,#fa0)' : 'linear-gradient(90deg,#f44,#f88)';
+    document.getElementById('xp-fill').style.width = xpPct + '%';
+    document.getElementById('hud-level').textContent = `Lv.${this.level}`;
+    document.getElementById('hud-kills').textContent = this.kills;
+    document.getElementById('hud-coins').textContent = this.coins;
+    const rem = Math.max(0, this.totalTime - this.gameTime);
+    const mm = Math.floor(rem/60), ss = Math.floor(rem%60);
+    document.getElementById('hud-time').textContent = `${mm.toString().padStart(2,'0')}:${ss.toString().padStart(2,'0')}`;
+  },
+
+  updateBuffIcons() {
+    const buffs = [];
+    if (this.pCoffeeTimer > 0) buffs.push({ icon:'☕', t:this.pCoffeeTimer });
+    if (this.pKFCBuff > 0) buffs.push({ icon:'🍗', t:this.pKFCBuff });
+    if (this.pMagnetTimer > 0) buffs.push({ icon:'📡', t:this.pMagnetTimer });
+    if (this.pLuckTimer > 0) buffs.push({ icon:'🐟', t:this.pLuckTimer });
+    if (this.pShieldTimer > 0) buffs.push({ icon:'🛡️', t:this.pShieldTimer });
+    if (this.pClubSpeedTimer > 0) buffs.push({ icon:'⚡', t:this.pClubSpeedTimer });
+    const row = document.getElementById('buff-row');
+    row.innerHTML = buffs.map(b=>`<div class="buff-icon">${b.icon}<div class="buff-timer">${Math.ceil(b.t)}</div></div>`).join('');
+  },
+
+  // ─── DRAWING ──────────────────────────────────────────────────────────────
+  drawBg() {
+    const ctx = this.ctx;
+    ctx.fillStyle = '#0a0d1e';
+    ctx.fillRect(0, 0, this.W, this.H);
+  },
+
+  draw() {
+    const ctx = this.ctx;
+    // Background
+    ctx.fillStyle = '#0d1020';
+    ctx.fillRect(0, 0, this.W, this.H);
+
+    // Grid
+    ctx.strokeStyle = 'rgba(100,120,200,0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < this.W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,this.H); ctx.stroke(); }
+    for (let y = 0; y < this.H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(this.W,y); ctx.stroke(); }
+
+    // Slow zones
+    this.explosions.filter(e=>e.isSlowZone).forEach(e => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.35, e.t * 0.1);
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha = Math.min(0.6, e.t * 0.2);
+      ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Warning circles
+    this.explosions.filter(e=>e.warn).forEach(e => {
+      ctx.save();
+      ctx.globalAlpha = 0.5 + Math.sin(Date.now()/100)*0.3;
+      ctx.strokeStyle = e.color; ctx.lineWidth = 3;
+      ctx.setLineDash([8,4]);
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    });
+
+    // Explosions (non-zone)
+    this.explosions.filter(e=>!e.isSlowZone&&!e.warn).forEach(e => {
+      ctx.save();
+      const a = e.t / 0.35;
+      ctx.globalAlpha = Math.min(1, a * 0.8);
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r);
+      g.addColorStop(0, e.color); g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Drops
+    this.drops.forEach(d => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, d.life / 1.5);
+      ctx.font = '18px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(d.icon, d.x, d.y);
+      ctx.restore();
+    });
+
+    // Enemy projectiles
+    this.enemyProjectiles.forEach(p => {
+      ctx.save();
+      ctx.fillStyle = p.color || '#ff0';
+      ctx.shadowColor = p.color || '#ff0'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.radius*0.6,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Player projectiles
+    this.projectiles.forEach(p => {
+      ctx.save();
+      ctx.fillStyle = '#4cf';
+      ctx.shadowColor = '#4cf'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.radius,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Enemies
+    this.enemies.forEach(e => {
+      ctx.save();
+      const isFlash = this.pInvincible > 0 ? false : false; // future
+      ctx.font = `${e.radius*1.6}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(e.icon, e.x, e.y);
+
+      // HP bar for non-boss
+      if (e !== this.bossRef && e.hp < e.maxHp) {
+        const bw = e.radius * 2.2, bh = 4;
+        const bx = e.x - bw/2, by = e.y - e.radius - 8;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx,by,bw,bh);
+        ctx.fillStyle = '#f44'; ctx.fillRect(bx,by,bw*(e.hp/e.maxHp),bh);
+      }
+      // Boss
+      if (e === this.bossRef) {
+        ctx.shadowColor = '#f0f'; ctx.shadowBlur = 20;
+        ctx.font = '52px sans-serif';
+        ctx.fillText(e.icon, e.x, e.y);
+        ctx.shadowBlur = 0;
+        // Phase indicator
+        ctx.fillStyle = '#ff6'; ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`Phase ${e.phase}`, e.x, e.y + 36);
+      }
+      ctx.restore();
+    });
+
+    // Player
+    ctx.save();
+    if (this.pInvincible > 0 && Math.floor(this.pInvincible * 8) % 2 === 0) {
+      ctx.globalAlpha = 0.4;
+    }
+    ctx.font = '30px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = '#4cf'; ctx.shadowBlur = 16;
+    ctx.fillText('🧑‍🎓', this.px, this.py);
+    ctx.restore();
+
+    // Magnet aura
+    if (this.pMagnetTimer > 0) {
+      ctx.save(); ctx.strokeStyle = '#0cf'; ctx.lineWidth = 1; ctx.globalAlpha = 0.3;
+      ctx.beginPath(); ctx.arc(this.px,this.py,this.pPickR,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating texts
+    this.texts.forEach(t => {
+      ctx.save();
+      ctx.globalAlpha = t.alpha;
+      ctx.fillStyle = t.color;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(t.txt, t.x, t.y);
+      ctx.restore();
+    });
+
+    // Phase banner
+    if (this.phase === 2 && this.gameTime < 167) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, this.H/2 - 22, this.W, 44);
+      ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🎉 社团招新福利波！', this.W/2, this.H/2 + 6);
+      ctx.restore();
+    }
+    if (this.phase === 4 && this.gameTime < 244) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, this.H/2 - 22, this.W, 44);
+      ctx.fillStyle = '#f44'; ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠️ 灭绝师太登场！全力击败Boss！', this.W/2, this.H/2 + 6);
+      ctx.restore();
+    }
+  },
+
+  // ─── JOYSTICK ─────────────────────────────────────────────────────────────
+  touchStart(e) {
+    if (this.state !== 'playing') return;
+    e.preventDefault && e.preventDefault();
+    const touch = e.touches ? e.touches[0] : e;
+    // Get canvas position
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.W / rect.width;
+    // Use screen coords for joystick
+    this.joyActive = true;
+    this.joyStartX = touch.clientX;
+    this.joyStartY = touch.clientY;
+    this.joyX = 0; this.joyY = 0;
+    this.joyBase.style.display = 'block';
+    this.joyBase.style.left = (touch.clientX - 40) + 'px';
+    this.joyBase.style.top = (touch.clientY - 40) + 'px';
+    this.joyKnob.style.top = '50%'; this.joyKnob.style.left = '50%';
+    this.joyKnob.style.transform = 'translate(-50%,-50%)';
+  },
+  touchMove(e) {
+    if (!this.joyActive) return;
+    e.preventDefault && e.preventDefault();
+    const touch = e.touches ? e.touches[0] : e;
+    const dx = touch.clientX - this.joyStartX, dy = touch.clientY - this.joyStartY;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const maxD = 36;
+    if (dist > 0) { this.joyX = dx/dist; this.joyY = dy/dist; }
+    else { this.joyX = 0; this.joyY = 0; }
+    const clampD = Math.min(dist, maxD);
+    this.joyKnob.style.left = (40 + (dx/dist||0)*clampD) + 'px';
+    this.joyKnob.style.top  = (40 + (dy/dist||0)*clampD) + 'px';
+    this.joyKnob.style.transform = 'none';
+  },
+  touchEnd(e) {
+    this.joyActive = false; this.joyX = 0; this.joyY = 0;
+    this.joyBase.style.display = 'none';
+  }
+};
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  Save.load();
+  Game.init();
+  UI.init();
+});
+</script>
+</body>
+</html>
